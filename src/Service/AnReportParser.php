@@ -6,7 +6,9 @@ use DateTimeImmutable;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
+use DOMText;
 use DOMXPath;
+use SplObjectStorage;
 use Wexample\PhpRemote\Exception\RemoteException;
 use Wexample\SymfonyRemoteDila\Class\DebatePoint;
 use Wexample\SymfonyRemoteDila\Class\Intervention;
@@ -20,6 +22,11 @@ use Wexample\SymfonyRemoteDila\Class\Intervention;
  * a paragraph opening on an `Orateur` starts an intervention, the next ones
  * without continue it.
  *
+ * The chair speaks as their office (« Mme la présidente »): who holds it is
+ * given as the intervention's name, read from the report's « Présidence de … ».
+ * The typesetting's instructions and « n° » set as a superscript are read as
+ * the text says them.
+ *
  * A file that is no XML, or holds no `CompteRendu` — the DILA changed its format —,
  * raises a RemoteException.
  */
@@ -31,6 +38,11 @@ class AnReportParser
      * Characters the reports use for narrow spaces, outside any printable range.
      */
     private const array SPACE_ARTIFACTS = ['&#128;', '&#130;', "\u{0080}", "\u{0082}"];
+
+    /**
+     * How the report prints the chair: as their office.
+     */
+    private const string CHAIR = '/^(M\.|Mme) (le|la) président(e)?$/u';
 
     /**
      * @return list<DebatePoint>
@@ -47,6 +59,8 @@ class AnReportParser
         if (! $loaded || 0 === $xpath->query('//CompteRendu')->length) {
             throw new RemoteException(DilaAnDebatesClient::KEY, sprintf('"%s" is no verbatim report the parser knows.', basename($path)));
         }
+
+        $this->tidy($document, $xpath);
 
         $points = [];
 
@@ -70,8 +84,10 @@ class AnReportParser
                 continue;
             }
 
+            $chairs = $this->readChairs($xpath, $report);
+
             foreach ($xpath->query('Contenu//*['.implode(' or ', array_map(static fn (string $tag): string => 'self::'.$tag, self::SECTION_TAGS)).']', $report) as $position => $section) {
-                $point = $this->readSection($xpath, $section, $publication, $sitting, $position, new DateTimeImmutable($date));
+                $point = $this->readSection($xpath, $section, $publication, $sitting, $position, new DateTimeImmutable($date), $chairs);
 
                 if (null !== $point) {
                     $points[] = $point;
@@ -88,7 +104,8 @@ class AnReportParser
         string $publication,
         string $sitting,
         int $position,
-        DateTimeImmutable $date
+        DateTimeImmutable $date,
+        SplObjectStorage $chairs
     ): ?DebatePoint {
         $title = $this->clean($xpath->evaluate('string(TitreStruct/Intitule)', $section));
         // Some recent reports leave the title without its identifier: its rank in
@@ -113,7 +130,10 @@ class AnReportParser
             }
 
             if (null !== $speaker || [] === $interventions) {
-                $interventions[] = [$speaker, $deputy, $text];
+                // The chair speaks as their office: who holds it is the report's
+                // last « Présidence de … » before the paragraph.
+                $name = null !== $speaker && 1 === preg_match(self::CHAIR, $speaker) ? ($chairs[$paragraph] ?? null) : null;
+                $interventions[] = [$speaker, $deputy, $text, $name];
             } else {
                 $interventions[array_key_last($interventions)][2] .= "\n".$text;
             }
@@ -176,6 +196,64 @@ class AnReportParser
         }
 
         return [$speaker ?: null, $text, $deputy];
+    }
+
+    /**
+     * What the typesetting leaves in the text: its instructions — `<?A3B2 bk?>`,
+     * a page's number `<?Folio 785?>` —, read as words otherwise (« bknoek »,
+     * « réseaux 785évidemment »); and « n° » set as `n<Exposant>o</Exposant>`,
+     * read « no ».
+     */
+    private function tidy(
+        DOMDocument $document,
+        DOMXPath $xpath
+    ): void {
+        foreach (iterator_to_array($xpath->query('//processing-instruction()')) as $instruction) {
+            $instruction->parentNode->removeChild($instruction);
+        }
+
+        // The texts the instructions split are one again.
+        $document->normalizeDocument();
+
+        foreach (iterator_to_array($xpath->query('//Exposant')) as $superscript) {
+            $text = trim($superscript->textContent);
+            $before = $superscript->previousSibling;
+
+            if (in_array($text, ['o', 'os'], true) && $before instanceof DOMText && 1 === preg_match('/\bn$/iu', $before->data)) {
+                $superscript->parentNode->replaceChild($document->createTextNode('os' === $text ? '°s' : '°'), $superscript);
+            }
+        }
+
+        $document->normalizeDocument();
+    }
+
+    /**
+     * Who holds the chair at each paragraph of the report: the last « Présidence
+     * de Mme Hélène Laporte » before it — the chair changes hands during a
+     * sitting —, the summary's left aside.
+     *
+     * @return SplObjectStorage<DOMElement, string> the chair's name by paragraph
+     */
+    private function readChairs(
+        DOMXPath $xpath,
+        DOMElement $report
+    ): SplObjectStorage {
+        $chairs = new SplObjectStorage();
+        $chair = null;
+
+        // A union is given in the document's order.
+        foreach ($xpath->query('Contenu//PresidentSeance[not(ancestor::Sommaire)] | Contenu//Para', $report) as $node) {
+            if ('PresidentSeance' === $node->nodeName) {
+                // A second one follows with the office alone (« vice-présidente »): it names no one.
+                if (1 === preg_match('/^présidence de\s+(?:M\.|Mme)?\s*(.+)$/iu', $this->clean($node->textContent), $match)) {
+                    $chair = $match[1];
+                }
+            } elseif (null !== $chair) {
+                $chairs[$node] = $chair;
+            }
+        }
+
+        return $chairs;
     }
 
     private function nextElement(DOMNode $node): ?DOMNode

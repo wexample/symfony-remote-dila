@@ -6,14 +6,19 @@
     <parution>2024123</parution>
   </Metadonnees>
   <Contenu>
+    <Sommaire><PresidentSeance>Présidence de M. Sommaire Ignoré</PresidentSeance></Sommaire>
+    <PresidentSeance>Présidence de Mme Yaël Braun-Pivet</PresidentSeance>
+    <PresidentSeance><QualitePresident>présidente</QualitePresident></PresidentSeance>
     <Section>
       <TitreStruct Ident="SOM1"><Intitule>Questions au Gouvernement</Intitule></TitreStruct>
       <SousSection1>
         <TitreStruct Ident="SOM2"><Intitule>Fret ferroviaire</Intitule></TitreStruct>
         <Para><Orateur>Mme la présidente.</Orateur> La parole est à M. Ugo Bernalicis.</Para>
-        <Para><Orateur href="https://www2.assemblee-nationale.fr/tribun/fiches_id/720430.asp">M. Ugo Bernalicis.</Orateur> Monsieur le ministre, le fret recule.</Para>
+        <Para><Orateur href="https://www2.assemblee-nationale.fr/tribun/fiches_id/720430.asp">M. Ugo Bernalicis.</Orateur> Monsieur le ministre, le fret recule, <?Folio 785?>malgré l'amendement <?A3B2 bk?>n<Exposant>o</Exposant><?A3B2 ek?> 12 et les amendements <?A3B2 bk?>n<Exposant>os</Exposant><?A3B2 ek?> 3 et 4 de l'article 1<Exposant>er</Exposant>.</Para>
         <Para>Il recule encore.</Para>
         <Para><Orateur>M. François Durovray,</Orateur><QualiteMouvement>ministre délégué chargé des transports.</QualiteMouvement> Il avance.</Para>
+        <PresidentSeance>Présidence de Mme Hélène Laporte</PresidentSeance>
+        <Para><Orateur>Mme la présidente.</Orateur> La séance est suspendue.</Para>
       </SousSection1>
     </Section>
   </Contenu>
