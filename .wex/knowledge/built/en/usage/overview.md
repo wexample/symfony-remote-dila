@@ -55,10 +55,10 @@ wexample_symfony_remote_dila:
   cache_dir: '%kernel.project_dir%/var/remote/dila'
   an_debates:
     url: 'https://echanges.dila.gouv.fr/OPENDATA/Debats/AN/'
-    attempts: 3
-    retry_delay: 5      # seconds, times the attempt number
+    options: { timeout: 60, retries: 2, retry_delay: 5 }    # php-api ClientOptions, in seconds
   public_speeches:
     url: 'https://echanges.dila.gouv.fr/OPENDATA/DISCOURS_PUBLICS/vp_discours.json'
-    attempts: 3
-    retry_delay: 5
+    options: { timeout: 120, retries: 2, retry_delay: 5 }
 ```
+
+`options` are the ones every remote of symfony-remote takes: `retries` extra attempts after a failure that may not last — the DILA's server drops a request now and then —, `retry_delay` before the first, doubled at each further one. The status is asked once whatever they say.

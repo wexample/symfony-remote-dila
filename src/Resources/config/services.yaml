@@ -10,8 +10,6 @@ services:
         arguments:
             $cacheDir: '%wexample_symfony_remote_dila.cache_dir%/an-debates'
             $url: '%wexample_symfony_remote_dila.an_debates.url%'
-            $attempts: '%wexample_symfony_remote_dila.an_debates.attempts%'
-            $retryDelay: '%wexample_symfony_remote_dila.an_debates.retry_delay%'
 
     Wexample\SymfonyRemoteDila\Service\PublicSpeechParser: ~
 
@@ -19,5 +17,3 @@ services:
         arguments:
             $cacheDir: '%wexample_symfony_remote_dila.cache_dir%/public-speeches'
             $url: '%wexample_symfony_remote_dila.public_speeches.url%'
-            $attempts: '%wexample_symfony_remote_dila.public_speeches.attempts%'
-            $retryDelay: '%wexample_symfony_remote_dila.public_speeches.retry_delay%'

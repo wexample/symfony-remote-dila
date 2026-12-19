@@ -4,6 +4,7 @@ namespace Wexample\SymfonyRemoteDila\DependencyInjection;
 
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
+use Wexample\SymfonyRemote\Helper\ClientOptionsConfigHelper;
 use Wexample\SymfonyRemoteDila\Service\DilaAnDebatesClient;
 use Wexample\SymfonyRemoteDila\Service\DilaPublicSpeechesClient;
 
@@ -23,17 +24,15 @@ class Configuration implements ConfigurationInterface
                     ->addDefaultsIfNotSet()
                     ->children()
                         ->scalarNode('url')->defaultValue(DilaAnDebatesClient::DEFAULT_URL)->end()
-                        ->integerNode('attempts')->defaultValue(3)->min(1)->end()
-                        ->integerNode('retry_delay')->defaultValue(5)->min(0)->info('Seconds before the next attempt, times the attempt number.')->end()
                     ->end()
+                    ->append(ClientOptionsConfigHelper::createNode(timeout: 60, retries: 2, retryDelay: 5))
                 ->end()
                 ->arrayNode('public_speeches')
                     ->addDefaultsIfNotSet()
                     ->children()
                         ->scalarNode('url')->defaultValue(DilaPublicSpeechesClient::DEFAULT_URL)->end()
-                        ->integerNode('attempts')->defaultValue(3)->min(1)->end()
-                        ->integerNode('retry_delay')->defaultValue(5)->min(0)->info('Seconds before the next attempt, times the attempt number.')->end()
                     ->end()
+                    ->append(ClientOptionsConfigHelper::createNode(timeout: 120, retries: 2, retryDelay: 5))
                 ->end()
             ->end();
 

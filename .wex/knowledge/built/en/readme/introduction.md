@@ -5,6 +5,6 @@
 
 `DilaAnDebatesClient` and `DilaPublicSpeechesClient` are `symfony-remote`s, so `remote:status` checks them. It knows nothing of the app's entities: what to make of the points is the app's.
 
-A download is tried again a few times, then raised as php-remote's `RemoteException`, as is an index or a report the package can no longer read — the DILA changed its format. Run the calls through `RemoteGuard` where the app must go on without them.
+A download is tried again as the remote's `options` say, then raised as php-remote's `RemoteException`, as is an index or a report the package can no longer read — the DILA changed its format. Run the calls through `RemoteGuard` where the app must go on without them.
 
 The speeches' licence asks a reuse to credit the DILA, with the file's address and date.

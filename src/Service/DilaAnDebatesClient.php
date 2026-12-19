@@ -5,11 +5,11 @@ namespace Wexample\SymfonyRemoteDila\Service;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
-use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Wexample\PhpApi\Common\ClientOptions;
 use Wexample\PhpRemote\Class\RemoteStatus;
 use Wexample\PhpRemote\Exception\RemoteException;
-use Wexample\PhpRemote\Interface\RemoteInterface;
+use Wexample\SymfonyRemote\Class\AbstractHttpRemote;
 use Wexample\SymfonyRemoteDila\Class\DebatePoint;
 
 /**
@@ -18,25 +18,25 @@ use Wexample\SymfonyRemoteDila\Class\DebatePoint;
  * year, a tar holding a tar holding the report (`CRI_*.xml`). October 2011 on.
  *
  * Publications are unpacked under the cache directory once downloaded, so that a
- * reading started again takes them from disk. A download is tried again a few
- * times; the last failure, like an archive that does not unpack, raises a
- * RemoteException.
+ * reading started again takes them from disk. The DILA's server drops a request
+ * now and then: tried again as the options say, it answers; the last failure,
+ * like an archive that does not unpack, raises a RemoteException.
  */
-class DilaAnDebatesClient implements RemoteInterface
+class DilaAnDebatesClient extends AbstractHttpRemote
 {
     public const string KEY = 'dila_an_debates';
 
     public const string DEFAULT_URL = 'https://echanges.dila.gouv.fr/OPENDATA/Debats/AN/';
 
     public function __construct(
-        private readonly HttpClientInterface $httpClient,
+        HttpClientInterface $httpClient,
         private readonly AnReportParser $parser,
         private readonly Filesystem $filesystem,
         private readonly string $cacheDir,
         private readonly string $url = self::DEFAULT_URL,
-        private readonly int $attempts = 3,
-        private readonly int $retryDelay = 5,
+        ClientOptions $options = new ClientOptions(timeout: 60, retries: 2, retryDelay: 5),
     ) {
+        parent::__construct($httpClient, $options);
     }
 
     public function getKey(): string
@@ -49,7 +49,7 @@ class DilaAnDebatesClient implements RemoteInterface
         return 'DILA, débats de l\'Assemblée nationale';
     }
 
-    public function checkStatus(): RemoteStatus
+    protected function probe(): RemoteStatus
     {
         $years = $this->listYears();
 
@@ -61,7 +61,7 @@ class DilaAnDebatesClient implements RemoteInterface
      */
     public function listYears(): array
     {
-        preg_match_all('#href="(\d{4})/"#', $this->fetch($this->url), $matches);
+        preg_match_all('#href="(\d{4})/"#', $this->request('GET', $this->url), $matches);
 
         if ([] === $matches[1]) {
             throw new RemoteException(self::KEY, 'The index lists no year: its format changed.');
@@ -76,7 +76,7 @@ class DilaAnDebatesClient implements RemoteInterface
     public function listPublications(int $year): array
     {
         // `AN_2019001.taz` lately, `AN_20111004_083.taz` until 2012.
-        preg_match_all('#href="(AN_[\d_]+\.taz)"#', $this->fetch($this->url.$year.'/'), $matches);
+        preg_match_all('#href="(AN_[\d_]+\.taz)"#', $this->request('GET', $this->url.$year.'/'), $matches);
 
         return array_values(array_unique($matches[1]));
     }
@@ -114,7 +114,7 @@ class DilaAnDebatesClient implements RemoteInterface
             $partial = $dir.'.part';
             $archive = $dir.'.taz';
             $this->filesystem->remove($partial);
-            $this->filesystem->dumpFile($archive, $this->fetch($this->url.$year.'/'.$publication));
+            $this->download($this->url.$year.'/'.$publication, $archive);
 
             try {
                 $this->untar($archive, $partial);
@@ -148,22 +148,6 @@ class DilaAnDebatesClient implements RemoteInterface
             (new Process(['tar', '-xf', $archive, '-C', $to]))->mustRun();
         } catch (ProcessFailedException $exception) {
             throw new RemoteException(self::KEY, sprintf('"%s" does not unpack: %s', basename($archive), trim($exception->getProcess()->getErrorOutput())), $exception);
-        }
-    }
-
-    private function fetch(string $url): string
-    {
-        // The DILA's server drops a request now and then: tried again, it answers.
-        for ($attempt = 1; ; ++$attempt) {
-            try {
-                return $this->httpClient->request('GET', $url, ['timeout' => 60])->getContent();
-            } catch (ExceptionInterface $exception) {
-                if ($attempt >= $this->attempts) {
-                    throw new RemoteException(self::KEY, sprintf('Unable to download "%s": %s', $url, $exception->getMessage()), $exception);
-                }
-
-                sleep($attempt * $this->retryDelay);
-            }
         }
     }
 }

@@ -6,12 +6,18 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Wexample\PhpApi\Common\ClientOptions;
+use Wexample\PhpRemote\Enum\RemoteState;
 use Wexample\PhpRemote\Exception\RemoteException;
+use Wexample\SymfonyRemote\Tests\Traits\TestCase\RemoteTestCaseTrait;
 use Wexample\SymfonyRemoteDila\Service\DilaPublicSpeechesClient;
 use Wexample\SymfonyRemoteDila\Service\PublicSpeechParser;
 
 class DilaPublicSpeechesClientTest extends TestCase
 {
+    use RemoteTestCaseTrait;
+
     private string $cacheDir;
 
     protected function setUp(): void
@@ -24,9 +30,15 @@ class DilaPublicSpeechesClientTest extends TestCase
         (new Filesystem())->remove($this->cacheDir);
     }
 
-    private function client(MockHttpClient $httpClient): DilaPublicSpeechesClient
+    private function client(HttpClientInterface $httpClient): DilaPublicSpeechesClient
     {
-        return new DilaPublicSpeechesClient($httpClient, new PublicSpeechParser(), new Filesystem(), $this->cacheDir, 'https://dila.example/vp_discours.json', 2, 0);
+        return new DilaPublicSpeechesClient($httpClient, new PublicSpeechParser(), $this->cacheDir, 'https://dila.example/vp_discours.json', new ClientOptions(retries: 1, retryDelay: 0));
+    }
+
+    public function testItFollowsTheNormOfTheRemotes(): void
+    {
+        $this->assertRemoteIsNamed($this->client(new MockHttpClient([])));
+        $this->assertRemoteChecksOnce($this->client(...));
     }
 
     private function file(string ...$ids): string
@@ -69,6 +81,14 @@ class DilaPublicSpeechesClientTest extends TestCase
         }
 
         $this->assertCount(1, iterator_to_array($client->getSpeeches(), false));
+    }
+
+    public function testTheStatusSaysWhenTheFileWasMade(): void
+    {
+        $status = $this->client(new MockHttpClient(new MockResponse('', ['response_headers' => ['Last-Modified' => 'Wed, 18 Nov 2026 03:10:00 GMT']])))->checkStatus();
+
+        $this->assertSame(RemoteState::Up, $status->state);
+        $this->assertSame('Made Wed, 18 Nov 2026 03:10:00 GMT.', $status->message);
     }
 
     public function testAFileThatDoesNotReadIsAFormatChange(): void

@@ -6,16 +6,27 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Wexample\PhpApi\Common\ClientOptions;
 use Wexample\PhpRemote\Enum\RemoteState;
 use Wexample\PhpRemote\Exception\RemoteException;
 use Wexample\SymfonyRemoteDila\Service\AnReportParser;
+use Wexample\SymfonyRemote\Tests\Traits\TestCase\RemoteTestCaseTrait;
 use Wexample\SymfonyRemoteDila\Service\DilaAnDebatesClient;
 
 class DilaAnDebatesClientTest extends TestCase
 {
-    private function client(MockHttpClient $httpClient): DilaAnDebatesClient
+    use RemoteTestCaseTrait;
+
+    private function client(HttpClientInterface $httpClient): DilaAnDebatesClient
     {
-        return new DilaAnDebatesClient($httpClient, new AnReportParser(), new Filesystem(), sys_get_temp_dir().'/dila-tests', 'https://dila.example/AN/', 2, 0);
+        return new DilaAnDebatesClient($httpClient, new AnReportParser(), new Filesystem(), sys_get_temp_dir().'/dila-tests', 'https://dila.example/AN/', new ClientOptions(retries: 1, retryDelay: 0));
+    }
+
+    public function testItFollowsTheNormOfTheRemotes(): void
+    {
+        $this->assertRemoteIsNamed($this->client(new MockHttpClient([])));
+        $this->assertRemoteChecksOnce($this->client(...));
     }
 
     public function testTheIndexGivesTheYearsAndPublications(): void
