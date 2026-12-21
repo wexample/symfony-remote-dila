@@ -10,8 +10,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Wexample\PhpApi\Common\ClientOptions;
 use Wexample\PhpRemote\Enum\RemoteState;
 use Wexample\PhpRemote\Exception\RemoteException;
-use Wexample\SymfonyRemoteDila\Service\AnReportParser;
 use Wexample\SymfonyRemote\Tests\Traits\TestCase\RemoteTestCaseTrait;
+use Wexample\SymfonyRemoteDila\Service\AnReportParser;
 use Wexample\SymfonyRemoteDila\Service\DilaAnDebatesClient;
 
 class DilaAnDebatesClientTest extends TestCase
