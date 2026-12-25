@@ -2,6 +2,9 @@
 
 namespace Wexample\SymfonyRemoteDila\Service;
 
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\Process;
@@ -148,6 +151,14 @@ class DilaAnDebatesClient extends AbstractHttpRemote
             (new Process(['tar', '-xf', $archive, '-C', $to]))->mustRun();
         } catch (ProcessFailedException $exception) {
             throw new RemoteException(self::KEY, sprintf('"%s" does not unpack: %s', basename($archive), trim($exception->getProcess()->getErrorOutput())), $exception);
+        }
+
+        // A publication is made of files and directories. Tar follows a link already on disk: one left here would
+        // have the next archive unpacked through it, out of the cache, and a report read from wherever it points.
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($to, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $file) {
+            if ($file->isLink()) {
+                throw new RemoteException(self::KEY, sprintf('"%s" holds a link, which no publication does.', basename($archive)));
+            }
         }
     }
 }
