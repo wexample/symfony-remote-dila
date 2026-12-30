@@ -1,6 +1,6 @@
 # symfony-remote-dila
 
-Version: 4.1.1
+Version: 4.1.2
 
 The DILA's open data, as symfony-remotes: the verbatim reports of the Assemblée nationale, read into debate points, and the public speeches vie-publique.fr records
 
